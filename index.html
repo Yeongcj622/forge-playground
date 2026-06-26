@@ -1,0 +1,2228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Forge Playground</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,300;0,400;0,500;0,700;1,400&family=Inter:wght@300;400;500;600;700;800&display=swap">
+<style>
+/* ─── Reset & Tokens ─────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:           #0e0e1a;
+  --bg-card:      #13131f;
+  --bg-editor:    #13131f;
+  --bg-term:      #0d0d1c;
+  --bg-sidebar:   #111120;
+  --bg-hover:     rgba(255,255,255,0.06);
+  --border:       rgba(255,255,255,0.10);
+  --border-glow:  rgba(255, 110, 50, 0.4);
+  --accent:       #ff6534;
+  --accent-dark:  #cc4000;
+  --accent-glow:  rgba(255, 101, 52, 0.18);
+  --accent2:      #b07aff;
+  --text:         #eaeaf6;
+  --text-muted:   #9898bc;
+  --text-dim:     #7878a0;
+  --success:      #4ade80;
+  --success-bg:   rgba(74, 222, 128, 0.1);
+  --error:        #f87171;
+  --error-bg:     rgba(248, 113, 113, 0.1);
+  --warn:         #fbbf24;
+  --warn-bg:      rgba(251, 191, 36, 0.1);
+  --info:         #60a5fa;
+  --font-code:    'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+  --font-ui:      'Inter', system-ui, -apple-system, sans-serif;
+  --radius:       10px;
+  --radius-sm:    6px;
+  --sidebar-w:    220px;
+  --header-h:     56px;
+  --footer-h:     32px;
+}
+
+html, body { height: 100%; overflow: hidden; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* subtle noise overlay */
+body::after {
+  content: '';
+  position: fixed; inset: 0;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+  opacity: 0.025;
+  z-index: 9999;
+}
+
+/* ─── Layout Shell ───────────────────────────────────────────────────────── */
+#app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+/* ─── Header ─────────────────────────────────────────────────────────────── */
+#header {
+  flex-shrink: 0;
+  height: var(--header-h);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--border);
+  position: relative;
+  z-index: 20;
+}
+
+/* animated rainbow hairline under header */
+#header::after {
+  content: '';
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: 1px;
+  background: linear-gradient(90deg,
+    transparent 0%, #ff6534 20%, #b07aff 50%, #60a5fa 80%, transparent 100%);
+  background-size: 200% 100%;
+  animation: hline 6s linear infinite;
+  opacity: 0.6;
+}
+@keyframes hline {
+  0%   { background-position: 200% 0; }
+  100% { background-position:   0% 0; }
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  flex-shrink: 0;
+}
+.logo-icon {
+  width: 34px; height: 34px;
+  background: linear-gradient(145deg, #ff7a4a, #cc3300);
+  border-radius: 9px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 17px;
+  box-shadow: 0 0 18px rgba(255,101,52,0.45), inset 0 1px 0 rgba(255,255,255,0.15);
+  animation: pulse-icon 3s ease-in-out infinite;
+}
+@keyframes pulse-icon {
+  0%,100% { box-shadow: 0 0 18px rgba(255,101,52,0.45), inset 0 1px 0 rgba(255,255,255,0.15); }
+  50%      { box-shadow: 0 0 30px rgba(255,101,52,0.7), inset 0 1px 0 rgba(255,255,255,0.15); }
+}
+.logo-name {
+  font-size: 17px;
+  font-weight: 700;
+  background: linear-gradient(135deg, #ff9060, #ff5500);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  letter-spacing: -0.3px;
+}
+.logo-tag {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--text-muted);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 1px 6px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+/* breadcrumb */
+.header-sep { color: var(--text-dim); font-size: 18px; font-weight: 200; }
+.header-label {
+  font-size: 13px;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.kbd {
+  font-size: 10px;
+  font-family: var(--font-code);
+  color: var(--text-muted);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+
+.select-target {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-family: var(--font-code);
+  font-size: 11px;
+  padding: 5px 10px;
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.2s, color 0.2s;
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%236b6b88'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  padding-right: 26px;
+}
+.select-target:hover, .select-target:focus {
+  border-color: rgba(255,101,52,0.4);
+  color: var(--text);
+}
+.select-target option { background: #1a1a28; }
+
+.btn-clear {
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 500;
+  padding: 5px 12px;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex; align-items: center; gap: 5px;
+}
+.btn-clear:hover {
+  background: var(--bg-hover);
+  border-color: rgba(255,255,255,0.15);
+  color: var(--text);
+}
+
+.btn-run {
+  background: linear-gradient(135deg, #ff7040, #cc3300);
+  border: none;
+  border-radius: var(--radius-sm);
+  color: #fff;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 7px 18px;
+  cursor: pointer;
+  display: flex; align-items: center; gap: 7px;
+  transition: all 0.2s;
+  box-shadow: 0 0 20px rgba(255,101,52,0.35), 0 2px 8px rgba(0,0,0,0.5);
+  position: relative;
+  overflow: hidden;
+  letter-spacing: 0.2px;
+}
+.btn-run::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(135deg, rgba(255,255,255,0.15), transparent);
+  border-radius: inherit;
+}
+.btn-run:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 0 32px rgba(255,101,52,0.55), 0 4px 14px rgba(0,0,0,0.5);
+}
+.btn-run:active { transform: translateY(0); }
+.btn-run:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: 0 0 12px rgba(255,101,52,0.2);
+}
+
+.run-spinner {
+  width: 13px; height: 13px;
+  border: 2px solid rgba(255,255,255,0.3);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  display: none;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.btn-run.loading .run-icon   { display: none; }
+.btn-run.loading .run-spinner { display: block; }
+
+/* ─── Body: 3-column ─────────────────────────────────────────────────────── */
+#body {
+  flex: 1;
+  display: flex;
+  overflow: hidden;
+}
+
+/* ─── Sidebar ────────────────────────────────────────────────────────────── */
+#sidebar {
+  width: var(--sidebar-w);
+  flex-shrink: 0;
+  background: var(--bg-sidebar);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.sidebar-section-title {
+  padding: 14px 14px 8px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.example-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 6px 12px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+.example-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 9px 10px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background 0.15s;
+  border: 1px solid transparent;
+}
+.example-item:hover { background: var(--bg-hover); }
+.example-item.active {
+  background: rgba(255,101,52,0.08);
+  border-color: rgba(255,101,52,0.25);
+}
+.example-item.active .ex-name { color: #ff8a60; }
+.example-item.active .ex-icon { color: #ff7040; }
+
+.ex-icon {
+  font-size: 15px;
+  line-height: 1.4;
+  flex-shrink: 0;
+}
+.ex-info {}
+.ex-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.3;
+}
+.ex-desc {
+  font-size: 10px;
+  color: var(--text-muted);
+  margin-top: 2px;
+  line-height: 1.4;
+}
+
+.sidebar-footer {
+  border-top: 1px solid var(--border);
+  padding: 10px 14px;
+}
+.sidebar-hint {
+  font-size: 10px;
+  color: var(--text-dim);
+  line-height: 1.6;
+}
+
+/* sidebar section dividers */
+.ex-section {
+  padding: 10px 14px 3px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ex-section::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+.ex-section:first-child { padding-top: 4px; }
+
+/* ─── Docs panel ──────────────────────────────────────────────────────────── */
+#docs-overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.55);
+  z-index: 90;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s;
+}
+#docs-overlay.open { opacity: 1; pointer-events: all; }
+
+#docs-panel {
+  position: fixed;
+  top: 0; right: 0; bottom: 0;
+  width: 520px;
+  max-width: 90vw;
+  background: var(--bg-card);
+  border-left: 1px solid var(--border);
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  transform: translateX(100%);
+  transition: transform 0.3s cubic-bezier(0.4,0,0.2,1);
+}
+#docs-panel.open { transform: translateX(0); }
+
+.docs-header {
+  flex-shrink: 0;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--border);
+  gap: 10px;
+}
+.docs-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+  flex: 1;
+}
+.docs-subtitle {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.btn-docs-close {
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-muted);
+  width: 28px; height: 28px;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  font-size: 16px;
+  transition: all 0.15s;
+}
+.btn-docs-close:hover { background: var(--bg-hover); color: var(--text); }
+
+#docs-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 20px 40px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+.docs-toc {
+  position: sticky;
+  top: 0;
+  background: var(--bg-card);
+  padding: 12px 0 8px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 20px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  z-index: 10;
+}
+.toc-link {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 2px 8px;
+  cursor: pointer;
+  text-decoration: none;
+  transition: all 0.15s;
+}
+.toc-link:hover { color: var(--accent); border-color: var(--accent); }
+
+.docs-section {
+  margin-bottom: 28px;
+}
+.docs-h1 {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--text);
+  margin-bottom: 4px;
+  padding-top: 8px;
+}
+.docs-h2 {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--accent);
+  margin: 20px 0 8px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 7px;
+}
+.docs-h2::before { font-size: 13px; }
+.docs-h3 {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent2);
+  margin: 14px 0 5px;
+}
+.docs-p {
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.7;
+  margin-bottom: 8px;
+}
+.docs-code {
+  background: var(--bg-editor);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 10px 14px;
+  font-family: var(--font-code);
+  font-size: 11.5px;
+  line-height: 1.75;
+  color: #d4d4d8;
+  margin: 6px 0 10px;
+  overflow-x: auto;
+  white-space: pre;
+}
+.docs-code .kw  { color: #c792ea; font-weight: 600; }
+.docs-code .ty  { color: #82aaff; }
+.docs-code .bi  { color: #89ddff; }
+.docs-code .str { color: #c3e88d; }
+.docs-code .num { color: #f78c6c; }
+.docs-code .cm  { color: #4e5c70; font-style: italic; }
+.docs-code .op  { color: #89ddff; }
+.docs-code .fn  { color: #82aaff; }
+
+.docs-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.5px;
+  margin: 6px 0 10px;
+}
+.docs-table th {
+  text-align: left;
+  padding: 5px 10px;
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--border);
+}
+.docs-table td {
+  padding: 5px 10px;
+  color: var(--text-muted);
+  border-bottom: 1px solid rgba(255,255,255,0.03);
+  vertical-align: top;
+}
+.docs-table td:first-child {
+  font-family: var(--font-code);
+  color: #89ddff;
+  white-space: nowrap;
+}
+.docs-table td:last-child { color: var(--text-dim); }
+
+.docs-tag {
+  display: inline-block;
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 3px;
+  margin-left: 6px;
+  vertical-align: middle;
+  letter-spacing: 0.4px;
+}
+.docs-tag.fp   { background: rgba(96,165,250,0.15); color: #60a5fa; }
+.docs-tag.oop  { background: rgba(176,122,255,0.15); color: #b07aff; }
+.docs-tag.new  { background: rgba(74,222,128,0.15); color: #4ade80; }
+
+.btn-docs {
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 500;
+  padding: 5px 12px;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex; align-items: center; gap: 5px;
+}
+.btn-docs:hover {
+  background: var(--bg-hover);
+  border-color: rgba(255,255,255,0.15);
+  color: var(--text);
+}
+
+/* ─── Editor Pane ────────────────────────────────────────────────────────── */
+#editor-pane {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-right: 1px solid var(--border);
+  position: relative;
+}
+
+.pane-header {
+  height: 36px;
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--border);
+  gap: 8px;
+  flex-shrink: 0;
+}
+.pane-title {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+}
+.pane-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent);
+}
+
+#editor-mount {
+  flex: 1;
+  overflow: hidden;
+}
+
+/* ─── Resize divider ─────────────────────────────────────────────────────── */
+#divider {
+  width: 5px;
+  cursor: col-resize;
+  background: var(--border);
+  flex-shrink: 0;
+  transition: background 0.2s;
+  position: relative;
+}
+#divider::after {
+  content: '⋮';
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%,-50%);
+  font-size: 14px;
+  color: var(--text-dim);
+  pointer-events: none;
+}
+#divider:hover, #divider.dragging { background: rgba(255,101,52,0.35); }
+
+/* ─── Output Pane ────────────────────────────────────────────────────────── */
+#output-pane {
+  width: 38%;
+  min-width: 220px;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-term);
+}
+
+#terminal {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px 16px;
+  font-family: var(--font-code);
+  font-size: 12.5px;
+  line-height: 1.7;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+.term-welcome {
+  color: var(--text-muted);
+  line-height: 1.8;
+  animation: fadein 0.5s ease;
+}
+.term-welcome .hl { color: var(--accent); }
+.term-welcome .hl2 { color: var(--accent2); }
+.term-welcome .kw { color: #60a5fa; }
+
+.term-block { margin-bottom: 6px; animation: fadein 0.25s ease; }
+@keyframes fadein { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+
+.term-meta {
+  color: var(--text-dim);
+  font-size: 11px;
+  margin-bottom: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.term-meta-target {
+  background: rgba(96,165,250,0.12);
+  color: var(--info);
+  border-radius: 4px;
+  padding: 1px 7px;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.term-stdout { color: #d4d4d8; white-space: pre-wrap; word-break: break-all; }
+.term-stderr { color: var(--warn); white-space: pre-wrap; }
+.term-error  { color: var(--error); white-space: pre-wrap; }
+
+.term-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  margin-top: 4px;
+  border-top: 1px solid var(--border);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.status-badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  border-radius: 4px;
+  padding: 2px 8px;
+  letter-spacing: 0.3px;
+}
+.status-badge.ok     { background: var(--success-bg); color: var(--success); }
+.status-badge.fail   { background: var(--error-bg);   color: var(--error);   }
+.status-badge.cerror { background: var(--warn-bg);    color: var(--warn);    }
+
+.term-timing {
+  margin-left: auto;
+  font-size: 10px;
+  color: var(--text-dim);
+}
+
+/* ─── Status bar ─────────────────────────────────────────────────────────── */
+#statusbar {
+  flex-shrink: 0;
+  height: var(--footer-h);
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  background: var(--bg-card);
+  border-top: 1px solid var(--border);
+  gap: 14px;
+  font-size: 11px;
+  color: var(--text-dim);
+  font-family: var(--font-code);
+}
+#statusbar-state {
+  display: flex; align-items: center; gap: 6px;
+  color: var(--text-muted);
+}
+.state-dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--text-dim);
+  transition: background 0.3s, box-shadow 0.3s;
+}
+.state-dot.running {
+  background: var(--warn);
+  box-shadow: 0 0 8px var(--warn);
+  animation: blink 0.9s ease-in-out infinite;
+}
+.state-dot.ok     { background: var(--success); box-shadow: 0 0 8px var(--success); }
+.state-dot.error  { background: var(--error);   box-shadow: 0 0 8px var(--error);   }
+@keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+#statusbar-right { margin-left: auto; }
+
+/* ─── CodeMirror overrides ────────────────────────────────────────────────── */
+#editor-mount .CodeMirror {
+  height: 100%;
+  font-family: var(--font-code);
+  font-size: 14px;
+  line-height: 23px;
+  background: #13131f;
+  color: #cdd5e8;
+}
+#editor-mount .CodeMirror-scroll  { padding: 14px 0; }
+#editor-mount .CodeMirror-lines   { padding: 0 4px; }
+#editor-mount .CodeMirror-cursor  { border-left-color: var(--accent); }
+#editor-mount .CodeMirror-selected { background: #2e3060; }
+#editor-mount .CodeMirror-gutters { background: #0f0f1c; border-right: 1px solid rgba(255,255,255,0.10); }
+#editor-mount .CodeMirror-linenumber { color: #565678; padding: 0 10px; }
+#editor-mount .CodeMirror-activeline-background { background: rgba(255,255,255,0.05); }
+
+/* Forge token colours on top of the one-dark base */
+.cm-s-one-dark .cm-variable  { color: #cdd5e8 !important; }
+.cm-s-one-dark .cm-operator  { color: #b8c0d8 !important; }
+.cm-s-one-dark .cm-comment   { color: #8c97ac !important; font-style: italic; }
+.cm-s-one-dark .cm-type      { color: #82aaff !important; }
+.cm-s-one-dark .cm-builtin   { color: #89ddff !important; }
+.cm-s-one-dark .cm-atom      { color: #ff9580 !important; }
+.cm-s-one-dark .cm-bracket   { color: #ffcb6b !important; }
+.cm-s-one-dark .cm-string    { color: #98c379 !important; }
+.cm-s-one-dark .cm-number    { color: #e5a96a !important; }
+.cm-s-one-dark .cm-keyword   { color: #d090e8 !important; }
+
+/* CodeMirror autocomplete hint styling */
+.CodeMirror-hints {
+  background: #13131e !important;
+  border: 1px solid rgba(255,255,255,0.1) !important;
+  border-radius: 6px !important;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.6) !important;
+  font-family: var(--font-code) !important;
+  font-size: 12px !important;
+  padding: 4px !important;
+  z-index: 200 !important;
+}
+.CodeMirror-hint {
+  color: var(--text) !important;
+  padding: 3px 10px !important;
+  border-radius: 4px !important;
+}
+li.CodeMirror-hint-active {
+  background: rgba(255,101,52,0.2) !important;
+  color: #ff9060 !important;
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ─── Header ─────────────────────────────────────────────────────────── -->
+  <header id="header">
+    <div class="logo">
+      <div class="logo-icon">🔥</div>
+      <span class="logo-name">Forge</span>
+      <span class="logo-tag">Playground</span>
+    </div>
+
+    <span class="header-sep">·</span>
+    <span class="header-label" id="header-file">untitled.fg</span>
+
+    <div class="toolbar">
+      <span class="kbd">⌘ Enter</span>
+
+      <select id="target-sel" class="select-target" title="Compilation target">
+        <option value="x86_64">x86_64</option>
+        <option value="aarch64">aarch64</option>
+      </select>
+
+      <button class="btn-docs" id="btn-docs" title="Language reference">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+        </svg>
+        Docs
+      </button>
+
+      <button class="btn-clear" id="btn-clear" title="Clear output">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>
+        </svg>
+        Clear
+      </button>
+
+      <button class="btn-run" id="btn-run" title="Run (Ctrl+Enter)">
+        <svg class="run-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M8 5v14l11-7z"/>
+        </svg>
+        <div class="run-spinner"></div>
+        Run
+      </button>
+    </div>
+  </header>
+
+  <!-- ─── Body ───────────────────────────────────────────────────────────── -->
+  <div id="body">
+
+    <!-- Sidebar -->
+    <aside id="sidebar">
+      <div class="sidebar-section-title">Examples</div>
+      <div class="example-list" id="example-list">
+        <!-- populated by JS -->
+      </div>
+      <div class="sidebar-footer">
+        <div class="sidebar-hint">
+          Press <strong style="color:var(--text-muted)">Ctrl+Enter</strong> to run.<br>
+          Exit code = return value of <code style="color:var(--accent);font-size:9px">main</code>.
+        </div>
+      </div>
+    </aside>
+
+    <!-- Editor -->
+    <div id="editor-pane">
+      <div class="pane-header">
+        <div class="pane-dot"></div>
+        <span class="pane-title">Editor</span>
+      </div>
+      <div id="editor-mount" style="position:relative">
+        <textarea id="editor-ta" style="display:none"></textarea>
+      </div>
+    </div>
+
+    <!-- Resize handle -->
+    <div id="divider"></div>
+
+    <!-- Output -->
+    <div id="output-pane">
+      <div class="pane-header">
+        <div class="pane-dot" style="background:var(--success);box-shadow:0 0 8px var(--success)"></div>
+        <span class="pane-title">Output</span>
+      </div>
+      <div id="terminal">
+        <div class="term-welcome" id="welcome-msg">
+          <span class="hl">🔥 Forge Playground</span> — ready.<br><br>
+          Pick an example from the sidebar, or write your own <span class="hl2">.fg</span> program.<br>
+          Press <span class="hl">▶ Run</span> or <span class="hl">Ctrl+Enter</span> to compile &amp; execute.<br><br>
+          <span style="color:var(--text-dim);font-size:11px">
+            <span class="kw">print(x)</span> outputs an integer on its own line.<br>
+            The return value of <span class="kw">main</span> becomes the process exit code.
+          </span>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /#body -->
+
+  <!-- Status bar -->
+  <div id="statusbar">
+    <div id="statusbar-state">
+      <div class="state-dot" id="state-dot"></div>
+      <span id="state-text">Ready</span>
+    </div>
+    <span id="sb-target">x86_64</span>
+    <div id="statusbar-right" id="sb-timing"></div>
+  </div>
+
+</div><!-- /#app -->
+
+<!-- ─── Docs overlay & panel ─────────────────────────────────────────────── -->
+<div id="docs-overlay"></div>
+<div id="docs-panel">
+  <div class="docs-header">
+    <span style="font-size:20px">📖</span>
+    <div>
+      <div class="docs-title">Forge Language Reference</div>
+      <div class="docs-subtitle">Complete language manual</div>
+    </div>
+    <button class="btn-docs-close" id="btn-docs-close">×</button>
+  </div>
+  <div id="docs-content">
+
+    <div class="docs-toc">
+      <a class="toc-link" href="#doc-overview">Overview</a>
+      <a class="toc-link" href="#doc-types">Types</a>
+      <a class="toc-link" href="#doc-vars">Variables</a>
+      <a class="toc-link" href="#doc-functions">Functions</a>
+      <a class="toc-link" href="#doc-control">Control Flow</a>
+      <a class="toc-link" href="#doc-closures">Closures</a>
+      <a class="toc-link" href="#doc-structs">Structs</a>
+      <a class="toc-link" href="#doc-enums">Enums</a>
+      <a class="toc-link" href="#doc-traits">Traits</a>
+      <a class="toc-link" href="#doc-inherit">Inheritance</a>
+      <a class="toc-link" href="#doc-ops">Operators</a>
+      <a class="toc-link" href="#doc-arrays">Arrays</a>
+      <a class="toc-link" href="#doc-strings">Strings</a>
+      <a class="toc-link" href="#doc-builtins">Builtins</a>
+      <a class="toc-link" href="#doc-hof">Higher-Order</a>
+      <a class="toc-link" href="#doc-errors">Errors</a>
+    </div>
+
+    <!-- OVERVIEW -->
+    <div class="docs-section" id="doc-overview">
+      <div class="docs-h1">Forge Language</div>
+      <p class="docs-p">Forge is a statically-typed, expression-oriented language that compiles to native ELF binaries (x86-64 or AArch64) with zero runtime dependencies. It blends functional and object-oriented styles: first-class function values and closures sit alongside structs, inheritance, virtual dispatch, and traits.</p>
+      <p class="docs-p">Every program needs a <code style="color:#89ddff;font-family:var(--font-code)">main</code> function returning <code style="color:#89ddff;font-family:var(--font-code)">i64</code>; its return value becomes the process exit code. <code style="color:#89ddff;font-family:var(--font-code)">print(x)</code> writes an integer followed by a newline to stdout.</p>
+      <div class="docs-code"><span class="cm"># Minimal Forge program</span>
+<span class="kw">def</span> <span class="fn">main</span>() <span class="op">-></span> <span class="ty">i64</span>:
+    <span class="bi">print</span>(<span class="num">42</span>)
+    <span class="kw">return</span> <span class="num">0</span></div>
+    </div>
+
+    <!-- TYPES -->
+    <div class="docs-section" id="doc-types">
+      <div class="docs-h2">Types</div>
+      <table class="docs-table">
+        <tr><th>Type</th><th>Description</th><th>Example literal</th></tr>
+        <tr><td>i64</td><td>64-bit signed integer</td><td><code style="color:#f78c6c;font-family:var(--font-code)">42  -7  0</code></td></tr>
+        <tr><td>bool</td><td>Boolean: True or False</td><td><code style="color:#ff9580;font-family:var(--font-code)">True  False</code></td></tr>
+        <tr><td>f64</td><td>64-bit IEEE 754 float</td><td><code style="color:#f78c6c;font-family:var(--font-code)">3.14  -0.5  1.0</code></td></tr>
+        <tr><td>str</td><td>Immutable string</td><td><code style="color:#c3e88d;font-family:var(--font-code)">"hello"</code></td></tr>
+        <tr><td>array</td><td>Dynamic array of i64</td><td><code style="color:#89ddff;font-family:var(--font-code)">array_new(0)</code></td></tr>
+        <tr><td>fn(T…) → R</td><td>Function / closure type</td><td><code style="color:#89ddff;font-family:var(--font-code)">fn(i64) -> i64</code></td></tr>
+        <tr><td>StructName</td><td>User-defined record type</td><td><code style="color:#89ddff;font-family:var(--font-code)">Point { x: 0, y: 0 }</code></td></tr>
+        <tr><td>EnumName</td><td>Algebraic data type</td><td><code style="color:#89ddff;font-family:var(--font-code)">Color::Red</code></td></tr>
+        <tr><td>TraitName</td><td>Trait object (boxed)</td><td><code style="color:#89ddff;font-family:var(--font-code)">Area(r)</code></td></tr>
+      </table>
+      <p class="docs-p">Types are inferred for variables; explicit annotations are required for function parameters and return types.</p>
+    </div>
+
+    <!-- VARIABLES -->
+    <div class="docs-section" id="doc-vars">
+      <div class="docs-h2">Variables &amp; Assignment</div>
+      <p class="docs-p">Variables are declared by assignment. Types are inferred. Assignment to an existing name mutates the binding (there is no <code style="font-family:var(--font-code);color:#89ddff">let</code> keyword).</p>
+      <div class="docs-code"><span class="cm"># Declaration — type is inferred</span>
+x = <span class="num">10</span>
+name = <span class="str">"Alice"</span>
+ratio = <span class="num">3.14</span>
+flag = <span class="kw">True</span>
+
+<span class="cm"># Re-assignment (same variable, same type)</span>
+x = x + <span class="num">1</span>
+
+<span class="cm"># Struct field mutation</span>
+p = Point { x: <span class="num">0</span>, y: <span class="num">0</span> }
+p.x = <span class="num">5</span></div>
+    </div>
+
+    <!-- FUNCTIONS -->
+    <div class="docs-section" id="doc-functions">
+      <div class="docs-h2">Functions</div>
+      <p class="docs-p">Functions are defined with <code style="font-family:var(--font-code);color:#c792ea">def</code>, followed by the name, typed parameter list, return type, and an indented body. Every branch must <code style="font-family:var(--font-code);color:#c792ea">return</code>.</p>
+      <div class="docs-code"><span class="kw">def</span> <span class="fn">add</span>(a: <span class="ty">i64</span>, b: <span class="ty">i64</span>) <span class="op">-></span> <span class="ty">i64</span>:
+    <span class="kw">return</span> a + b
+
+<span class="kw">def</span> <span class="fn">greet</span>(n: <span class="ty">str</span>) <span class="op">-></span> <span class="ty">i64</span>:
+    <span class="bi">print</span>(<span class="bi">str_len</span>(n))
+    <span class="kw">return</span> <span class="num">0</span>
+
+<span class="cm"># Functions accepting function types (higher-order)</span>
+<span class="kw">def</span> <span class="fn">apply</span>(f: <span class="ty">fn</span>(<span class="ty">i64</span>) <span class="op">-></span> <span class="ty">i64</span>, x: <span class="ty">i64</span>) <span class="op">-></span> <span class="ty">i64</span>:
+    <span class="kw">return</span> f(x)</div>
+      <div class="docs-h3">Mutual Recursion</div>
+      <p class="docs-p">Functions may call each other freely regardless of definition order — all names in the file are visible to all functions.</p>
+      <div class="docs-code"><span class="kw">def</span> <span class="fn">is_even</span>(n: <span class="ty">i64</span>) <span class="op">-></span> <span class="ty">bool</span>:
+    <span class="kw">if</span> n == <span class="num">0</span>: <span class="kw">return</span> <span class="kw">True</span>
+    <span class="kw">return</span> <span class="fn">is_odd</span>(n <span class="op">-</span> <span class="num">1</span>)
+
+<span class="kw">def</span> <span class="fn">is_odd</span>(n: <span class="ty">i64</span>) <span class="op">-></span> <span class="ty">bool</span>:
+    <span class="kw">if</span> n == <span class="num">0</span>: <span class="kw">return</span> <span class="kw">False</span>
+    <span class="kw">return</span> <span class="fn">is_even</span>(n <span class="op">-</span> <span class="num">1</span>)</div>
+    </div>
+
+    <!-- CONTROL FLOW -->
+    <div class="docs-section" id="doc-control">
+      <div class="docs-h2">Control Flow</div>
+      <div class="docs-h3">if / else</div>
+      <div class="docs-code"><span class="kw">if</span> x > <span class="num">0</span>:
+    <span class="bi">print</span>(x)
+<span class="kw">else</span>:
+    <span class="bi">print</span>(<span class="num">0</span> <span class="op">-</span> x)
+
+<span class="cm"># Single-line form</span>
+<span class="kw">if</span> done: <span class="kw">return</span> <span class="num">0</span></div>
+      <div class="docs-h3">while</div>
+      <div class="docs-code"><span class="kw">while</span> i < <span class="num">10</span>:
+    <span class="bi">print</span>(i)
+    i = i + <span class="num">1</span></div>
+      <div class="docs-h3">match / case</div>
+      <p class="docs-p">Used with enums for pattern matching. Every arm must return or end with a statement.</p>
+      <div class="docs-code"><span class="kw">match</span> color:
+    <span class="kw">case</span> Red:
+        <span class="kw">return</span> <span class="num">1</span>
+    <span class="kw">case</span> Green:
+        <span class="kw">return</span> <span class="num">2</span>
+    <span class="kw">case</span> Blue:
+        <span class="kw">return</span> <span class="num">3</span>
+
+<span class="cm"># Enum with payload</span>
+<span class="kw">match</span> shape:
+    <span class="kw">case</span> Circle(r):
+        <span class="kw">return</span> f64_to_i64(<span class="num">3.14159</span> <span class="op">*</span> r <span class="op">*</span> r)
+    <span class="kw">case</span> Rect(w, h):
+        <span class="kw">return</span> f64_to_i64(w <span class="op">*</span> h)</div>
+    </div>
+
+    <!-- CLOSURES -->
+    <div class="docs-section" id="doc-closures">
+      <div class="docs-h2">Closures <span class="docs-tag fp">FP</span></div>
+      <p class="docs-p">Closures are anonymous functions created with the <code style="font-family:var(--font-code);color:#c792ea">\</code> (backslash) syntax. They capture variables from the enclosing scope by value.</p>
+      <div class="docs-code"><span class="cm"># Inline closure</span>
+double = <span class="op">\</span>x: <span class="ty">i64</span> <span class="op">-></span> x <span class="op">*</span> <span class="num">2</span>
+
+<span class="cm"># Multi-param closure</span>
+add = <span class="op">\</span>a: <span class="ty">i64</span>, b: <span class="ty">i64</span> <span class="op">-></span> a + b
+
+<span class="cm"># Capturing outer variables</span>
+<span class="kw">def</span> <span class="fn">make_adder</span>(n: <span class="ty">i64</span>) <span class="op">-></span> <span class="ty">fn</span>(<span class="ty">i64</span>) <span class="op">-></span> <span class="ty">i64</span>:
+    <span class="kw">return</span> <span class="op">\</span>x: <span class="ty">i64</span> <span class="op">-></span> x + n    <span class="cm"># n is captured</span>
+
+add5 = make_adder(<span class="num">5</span>)
+<span class="bi">print</span>(add5(<span class="num">10</span>))   <span class="cm"># 15</span>
+
+<span class="cm"># Predicate closure for filter</span>
+evens = <span class="bi">filter</span>(nums, <span class="op">\</span>x: <span class="ty">i64</span> <span class="op">-></span> x <span class="op">%</span> <span class="num">2</span> == <span class="num">0</span>)</div>
+      <div class="docs-h3">Function type syntax</div>
+      <div class="docs-code"><span class="ty">fn</span>(<span class="ty">i64</span>) <span class="op">-></span> <span class="ty">i64</span>          <span class="cm"># one int arg, returns int</span>
+<span class="ty">fn</span>(<span class="ty">i64</span>) <span class="op">-></span> <span class="ty">bool</span>         <span class="cm"># predicate</span>
+<span class="ty">fn</span>(<span class="ty">i64</span>, <span class="ty">i64</span>) <span class="op">-></span> <span class="ty">i64</span>    <span class="cm"># two args</span>
+<span class="ty">fn</span>(<span class="ty">Self</span>) <span class="op">-></span> <span class="ty">str</span>         <span class="cm"># method-style (used in traits)</span></div>
+    </div>
+
+    <!-- STRUCTS -->
+    <div class="docs-section" id="doc-structs">
+      <div class="docs-h2">Structs <span class="docs-tag oop">OOP</span></div>
+      <p class="docs-p">Structs are user-defined record types. Fields are public by default; <code style="font-family:var(--font-code);color:#c792ea">private</code> restricts access to the file that defines the struct.</p>
+      <div class="docs-code"><span class="kw">struct</span> Point:
+    x: <span class="ty">i64</span>
+    y: <span class="ty">i64</span>
+
+<span class="cm"># Construction with named fields</span>
+p = Point { x: <span class="num">3</span>, y: <span class="num">4</span> }
+
+<span class="cm"># Field access</span>
+<span class="bi">print</span>(p.x)    <span class="cm"># 3</span>
+
+<span class="cm"># Field mutation</span>
+p.x = <span class="num">10</span></div>
+      <div class="docs-h3">Methods</div>
+      <p class="docs-p">Methods are ordinary functions named <code style="font-family:var(--font-code);color:#89ddff">StructName_method</code>. Call them as <code style="font-family:var(--font-code);color:#89ddff">value.method(args)</code>; the compiler rewrites that to <code style="font-family:var(--font-code);color:#89ddff">StructName_method(value, args)</code>.</p>
+      <div class="docs-code"><span class="kw">def</span> <span class="fn">Point_len_sq</span>(self: Point) <span class="op">-></span> <span class="ty">i64</span>:
+    <span class="kw">return</span> self.x <span class="op">*</span> self.x + self.y <span class="op">*</span> self.y
+
+p = Point { x: <span class="num">3</span>, y: <span class="num">4</span> }
+<span class="bi">print</span>(p.len_sq())   <span class="cm"># 25  (calls Point_len_sq(p))</span></div>
+      <div class="docs-h3">Private fields &amp; Constructors</div>
+      <div class="docs-code"><span class="kw">struct</span> Account:
+    <span class="kw">private</span> balance: <span class="ty">i64</span>
+
+<span class="cm"># Only Account_* functions can read/write balance</span>
+<span class="kw">def</span> <span class="fn">Account_new</span>(n: <span class="ty">i64</span>) <span class="op">-></span> Account:
+    <span class="kw">if</span> n < <span class="num">0</span>: <span class="kw">return</span> Account { balance: <span class="num">0</span> }
+    <span class="kw">return</span> Account { balance: n }
+
+<span class="kw">def</span> <span class="fn">Account_balance</span>(self: Account) <span class="op">-></span> <span class="ty">i64</span>:
+    <span class="kw">return</span> self.balance</div>
+    </div>
+
+    <!-- ENUMS -->
+    <div class="docs-section" id="doc-enums">
+      <div class="docs-h2">Enums &amp; Pattern Matching</div>
+      <p class="docs-p">Enums are algebraic data types: each variant may carry zero or more typed payload fields. Use <code style="font-family:var(--font-code);color:#c792ea">match</code> / <code style="font-family:var(--font-code);color:#c792ea">case</code> to destructure them.</p>
+      <div class="docs-code"><span class="kw">enum</span> Shape:
+    Circle(<span class="ty">f64</span>)              <span class="cm"># payload: radius</span>
+    Rectangle(<span class="ty">f64</span>, <span class="ty">f64</span>)    <span class="cm"># payload: width, height</span>
+    Point                    <span class="cm"># no payload</span>
+
+<span class="kw">def</span> <span class="fn">area</span>(s: Shape) <span class="op">-></span> <span class="ty">f64</span>:
+    <span class="kw">match</span> s:
+        <span class="kw">case</span> Circle(r):
+            <span class="kw">return</span> <span class="num">3.14159</span> <span class="op">*</span> r <span class="op">*</span> r
+        <span class="kw">case</span> Rectangle(w, h):
+            <span class="kw">return</span> w <span class="op">*</span> h
+        <span class="kw">case</span> Point:
+            <span class="kw">return</span> <span class="num">0.0</span>
+
+c = Circle(<span class="num">5.0</span>)
+<span class="bi">print</span>(f64_to_i64(area(c)))   <span class="cm"># 78</span></div>
+    </div>
+
+    <!-- TRAITS -->
+    <div class="docs-section" id="doc-traits">
+      <div class="docs-h2">Traits <span class="docs-tag oop">OOP</span></div>
+      <p class="docs-p">Traits declare a set of methods that implementing types must provide. Unlike inheritance, traits work across unrelated struct hierarchies. A trait object <code style="font-family:var(--font-code);color:#89ddff">TraitName(value)</code> boxes any implementing type into a uniform interface.</p>
+      <div class="docs-code"><span class="kw">trait</span> Area:
+    area: <span class="ty">fn</span>(<span class="ty">Self</span>) <span class="op">-></span> <span class="ty">i64</span>
+
+<span class="kw">struct</span> Rect:
+    w: <span class="ty">i64</span>
+    h: <span class="ty">i64</span>
+
+<span class="kw">struct</span> Square:
+    side: <span class="ty">i64</span>
+
+<span class="kw">def</span> <span class="fn">Rect_area</span>(self: Rect) <span class="op">-></span> <span class="ty">i64</span>:    <span class="kw">return</span> self.w <span class="op">*</span> self.h
+<span class="kw">def</span> <span class="fn">Square_area</span>(self: Square) <span class="op">-></span> <span class="ty">i64</span>: <span class="kw">return</span> self.side <span class="op">*</span> self.side
+
+<span class="kw">impl</span> Area <span class="kw">for</span> Rect:
+    area = Rect_area
+
+<span class="kw">impl</span> Area <span class="kw">for</span> Square:
+    area = Square_area
+
+<span class="cm"># Function accepts any Area — dispatch happens at runtime</span>
+<span class="kw">def</span> <span class="fn">total_area</span>(s: Area) <span class="op">-></span> <span class="ty">i64</span>:
+    <span class="kw">return</span> s.area()
+
+r = Rect { w: <span class="num">3</span>, h: <span class="num">4</span> }
+sq = Square { side: <span class="num">5</span> }
+<span class="bi">print</span>(total_area(Area(r)))    <span class="cm"># 12</span>
+<span class="bi">print</span>(total_area(Area(sq)))   <span class="cm"># 25</span></div>
+    </div>
+
+    <!-- INHERITANCE -->
+    <div class="docs-section" id="doc-inherit">
+      <div class="docs-h2">Inheritance &amp; Virtual Dispatch <span class="docs-tag oop">OOP</span></div>
+      <p class="docs-p">A struct can <code style="font-family:var(--font-code);color:#c792ea">extend</code> another, inheriting all its fields. Mark methods as <code style="font-family:var(--font-code);color:#c792ea">virtual</code> to enable runtime dispatch: a function accepting the base type calls whichever concrete implementation the value actually has.</p>
+      <div class="docs-code"><span class="kw">struct</span> Animal:
+    name: <span class="ty">str</span>
+    <span class="kw">virtual</span> speak: <span class="ty">fn</span>(<span class="ty">Self</span>) <span class="op">-></span> <span class="ty">str</span>
+
+<span class="kw">struct</span> Dog <span class="kw">extends</span> Animal:
+    legs: <span class="ty">i64</span>      <span class="cm"># Dog inherits `name` AND `virtual speak`</span>
+
+<span class="kw">def</span> <span class="fn">Animal_speak</span>(self: Animal) <span class="op">-></span> <span class="ty">str</span>: <span class="kw">return</span> <span class="str">"..."</span>
+<span class="kw">def</span> <span class="fn">Dog_speak</span>(self: Dog) <span class="op">-></span> <span class="ty">str</span>:
+    <span class="kw">return</span> <span class="bi">str_concat</span>(self.name, <span class="str">" says woof"</span>)
+
+<span class="cm"># Accepts Animal; dispatches to Dog_speak at runtime</span>
+<span class="kw">def</span> <span class="fn">announce</span>(a: Animal) <span class="op">-></span> <span class="ty">str</span>:
+    <span class="kw">return</span> a.speak()
+
+dog = Dog { name: <span class="str">"Rex"</span>, legs: <span class="num">4</span> }
+<span class="bi">print</span>(<span class="bi">str_len</span>(announce(dog)))   <span class="cm"># len("Rex says woof") = 13</span></div>
+      <div class="docs-h3">Access modifiers</div>
+      <div class="docs-code"><span class="kw">struct</span> Vehicle:
+    <span class="kw">public</span>  make: <span class="ty">str</span>    <span class="cm"># accessible everywhere (default)</span>
+    <span class="kw">private</span> vin:  <span class="ty">str</span>    <span class="cm"># only Vehicle_* functions can read/write</span></div>
+    </div>
+
+    <!-- OPERATOR OVERLOADING -->
+    <div class="docs-section" id="doc-ops">
+      <div class="docs-h2">Operators &amp; Overloading <span class="docs-tag oop">OOP</span></div>
+      <p class="docs-p">Built-in numeric operators work on <code style="font-family:var(--font-code);color:#82aaff">i64</code> and <code style="font-family:var(--font-code);color:#82aaff">f64</code>. For user-defined structs, define a function named <code style="font-family:var(--font-code);color:#89ddff">StructName_add</code> / <code style="font-family:var(--font-code);color:#89ddff">StructName_eq</code> etc. and Forge will rewrite <code style="font-family:var(--font-code)">a + b</code> / <code style="font-family:var(--font-code)">a == b</code> into calls automatically.</p>
+      <table class="docs-table">
+        <tr><th>Operator</th><th>Convention</th></tr>
+        <tr><td>a + b</td><td>Struct_add(a, b)</td></tr>
+        <tr><td>a - b</td><td>Struct_sub(a, b)</td></tr>
+        <tr><td>a * b</td><td>Struct_mul(a, b)</td></tr>
+        <tr><td>a / b</td><td>Struct_div(a, b)</td></tr>
+        <tr><td>a == b</td><td>Struct_eq(a, b) → bool</td></tr>
+        <tr><td>a != b</td><td>negation of Struct_eq</td></tr>
+        <tr><td>a &lt; b</td><td>Struct_lt(a, b) → bool</td></tr>
+      </table>
+      <div class="docs-code"><span class="kw">struct</span> Vec2:
+    x: <span class="ty">i64</span>
+    y: <span class="ty">i64</span>
+
+<span class="kw">def</span> <span class="fn">Vec2_add</span>(a: Vec2, b: Vec2) <span class="op">-></span> Vec2:
+    <span class="kw">return</span> Vec2 { x: a.x + b.x, y: a.y + b.y }
+
+<span class="kw">def</span> <span class="fn">Vec2_eq</span>(a: Vec2, b: Vec2) <span class="op">-></span> <span class="ty">bool</span>:
+    <span class="kw">return</span> a.x == b.x <span class="kw">and</span> a.y == b.y
+
+u = Vec2 { x: <span class="num">1</span>, y: <span class="num">2</span> }
+v = Vec2 { x: <span class="num">3</span>, y: <span class="num">4</span> }
+w = u + v           <span class="cm"># calls Vec2_add</span>
+<span class="bi">print</span>(w.x)          <span class="cm"># 4</span>
+<span class="bi">print</span>(w.y)          <span class="cm"># 6</span></div>
+      <div class="docs-h3">Logical &amp; comparison operators</div>
+      <div class="docs-code"><span class="cm"># Logical</span>
+<span class="kw">and</span>   <span class="kw">or</span>   <span class="kw">not</span>
+
+<span class="cm"># Comparison (built-in for numeric types)</span>
+==   !=   <   <=   >   >=
+
+<span class="cm"># Arithmetic</span>
++   -   *   /   %    <span class="cm"># % is truncating modulo (sign follows dividend)</span></div>
+    </div>
+
+    <!-- ARRAYS -->
+    <div class="docs-section" id="doc-arrays">
+      <div class="docs-h2">Arrays</div>
+      <p class="docs-p">Arrays are dynamically-sized sequences of <code style="font-family:var(--font-code);color:#82aaff">i64</code>. They live on the heap; subscript access is <code style="font-family:var(--font-code);color:#89ddff">arr[i]</code>.</p>
+      <div class="docs-code"><span class="cm"># Create an empty array</span>
+nums = <span class="bi">array_new</span>(<span class="num">0</span>)
+
+<span class="cm"># Append (returns a new array head; assign back)</span>
+nums = <span class="bi">array_push</span>(nums, <span class="num">42</span>)
+nums = <span class="bi">array_push</span>(nums, <span class="num">99</span>)
+
+<span class="cm"># Length</span>
+<span class="bi">print</span>(<span class="bi">array_len</span>(nums))   <span class="cm"># 2</span>
+
+<span class="cm"># Index read</span>
+<span class="bi">print</span>(nums[<span class="num">0</span>])           <span class="cm"># 42</span>
+
+<span class="cm"># Index write</span>
+nums[<span class="num">0</span>] = <span class="num">100</span>
+
+<span class="cm"># Create pre-sized (zero-initialised) array</span>
+buf = <span class="bi">array_new</span>(<span class="num">10</span>)      <span class="cm"># 10 zeros</span></div>
+    </div>
+
+    <!-- STRINGS -->
+    <div class="docs-section" id="doc-strings">
+      <div class="docs-h2">Strings</div>
+      <p class="docs-p">String literals are immutable byte sequences stored in the read-only data segment. Forge provides a small set of string builtins.</p>
+      <div class="docs-code">s = <span class="str">"hello"</span>
+<span class="bi">print</span>(<span class="bi">str_len</span>(s))                      <span class="cm"># 5</span>
+greeting = <span class="bi">str_concat</span>(s, <span class="str">" world"</span>)    <span class="cm"># "hello world"</span>
+<span class="bi">print</span>(<span class="bi">str_len</span>(greeting))               <span class="cm"># 11</span>
+
+<span class="kw">if</span> <span class="bi">str_eq</span>(s, <span class="str">"hello"</span>):
+    <span class="bi">print</span>(<span class="num">1</span>)     <span class="cm"># 1</span></div>
+    </div>
+
+    <!-- BUILTINS -->
+    <div class="docs-section" id="doc-builtins">
+      <div class="docs-h2">Built-in Functions</div>
+      <div class="docs-h3">I/O</div>
+      <table class="docs-table">
+        <tr><th>Function</th><th>Signature</th><th>Description</th></tr>
+        <tr><td>print</td><td>i64 → i64</td><td>Print integer + newline to stdout</td></tr>
+      </table>
+      <div class="docs-h3">Numeric</div>
+      <table class="docs-table">
+        <tr><th>Function</th><th>Signature</th><th>Description</th></tr>
+        <tr><td>iabs</td><td>i64 → i64</td><td>Absolute value</td></tr>
+        <tr><td>imin</td><td>i64, i64 → i64</td><td>Minimum of two integers</td></tr>
+        <tr><td>imax</td><td>i64, i64 → i64</td><td>Maximum of two integers</td></tr>
+        <tr><td>sqrt</td><td>f64 → f64</td><td>Square root</td></tr>
+        <tr><td>floor</td><td>f64 → f64</td><td>Round down</td></tr>
+        <tr><td>ceil</td><td>f64 → f64</td><td>Round up</td></tr>
+        <tr><td>trunc</td><td>f64 → f64</td><td>Truncate toward zero</td></tr>
+        <tr><td>fabs</td><td>f64 → f64</td><td>Float absolute value</td></tr>
+        <tr><td>fmin</td><td>f64, f64 → f64</td><td>Float minimum</td></tr>
+        <tr><td>fmax</td><td>f64, f64 → f64</td><td>Float maximum</td></tr>
+      </table>
+      <div class="docs-h3">Type Conversion</div>
+      <table class="docs-table">
+        <tr><th>Function</th><th>Signature</th><th>Description</th></tr>
+        <tr><td>f64_to_i64</td><td>f64 → i64</td><td>Truncate float to integer</td></tr>
+        <tr><td>i64_to_f64</td><td>i64 → f64</td><td>Integer to float</td></tr>
+      </table>
+      <div class="docs-h3">Strings</div>
+      <table class="docs-table">
+        <tr><th>Function</th><th>Signature</th><th>Description</th></tr>
+        <tr><td>str_len</td><td>str → i64</td><td>Byte length of string</td></tr>
+        <tr><td>str_eq</td><td>str, str → bool</td><td>String equality</td></tr>
+        <tr><td>str_concat</td><td>str, str → str</td><td>Concatenate two strings</td></tr>
+      </table>
+      <div class="docs-h3">Arrays</div>
+      <table class="docs-table">
+        <tr><th>Function</th><th>Signature</th><th>Description</th></tr>
+        <tr><td>array_new</td><td>i64 → array</td><td>Create zero-initialised array of given length</td></tr>
+        <tr><td>array_push</td><td>array, i64 → array</td><td>Append element (returns updated array)</td></tr>
+        <tr><td>array_len</td><td>array → i64</td><td>Number of elements</td></tr>
+        <tr><td>arr[i]</td><td>read</td><td>Element at index i (0-based)</td></tr>
+        <tr><td>arr[i] = v</td><td>write</td><td>Set element at index i</td></tr>
+      </table>
+    </div>
+
+    <!-- HIGHER-ORDER -->
+    <div class="docs-section" id="doc-hof">
+      <div class="docs-h2">Higher-Order Functions <span class="docs-tag fp">FP</span></div>
+      <p class="docs-p">The prelude (x86-64 target only) adds three classic higher-order functions over arrays. They accept closure arguments and can be freely chained.</p>
+      <div class="docs-code"><span class="cm"># map — transform every element</span>
+doubled = <span class="bi">map</span>(nums, <span class="op">\</span>x: <span class="ty">i64</span> <span class="op">-></span> x <span class="op">*</span> <span class="num">2</span>)
+
+<span class="cm"># filter — keep elements matching a predicate</span>
+evens = <span class="bi">filter</span>(nums, <span class="op">\</span>x: <span class="ty">i64</span> <span class="op">-></span> x <span class="op">%</span> <span class="num">2</span> == <span class="num">0</span>)
+
+<span class="cm"># reduce — fold to a single value</span>
+total = <span class="bi">reduce</span>(nums, <span class="num">0</span>, <span class="op">\</span>acc: <span class="ty">i64</span>, x: <span class="ty">i64</span> <span class="op">-></span> acc + x)
+
+<span class="cm"># Chain them</span>
+result = <span class="bi">reduce</span>(
+    <span class="bi">filter</span>(<span class="bi">map</span>(nums, <span class="op">\</span>x: <span class="ty">i64</span> <span class="op">-></span> x <span class="op">*</span> x),
+           <span class="op">\</span>x: <span class="ty">i64</span> <span class="op">-></span> x > <span class="num">10</span>),
+    <span class="num">0</span>,
+    <span class="op">\</span>acc: <span class="ty">i64</span>, x: <span class="ty">i64</span> <span class="op">-></span> acc + x
+)</div>
+      <div class="docs-h3">Partial application via closures</div>
+      <div class="docs-code"><span class="kw">def</span> <span class="fn">make_between</span>(lo: <span class="ty">i64</span>, hi: <span class="ty">i64</span>) <span class="op">-></span> <span class="ty">fn</span>(<span class="ty">i64</span>) <span class="op">-></span> <span class="ty">bool</span>:
+    <span class="kw">return</span> <span class="op">\</span>x: <span class="ty">i64</span> <span class="op">-></span> x >= lo <span class="kw">and</span> x <= hi   <span class="cm"># captures lo, hi</span>
+
+teens = make_between(<span class="num">13</span>, <span class="num">19</span>)
+<span class="bi">print</span>(<span class="bi">array_len</span>(<span class="bi">filter</span>(nums, teens)))   <span class="cm"># count teens in nums</span></div>
+    </div>
+
+    <!-- ERRORS -->
+    <div class="docs-section" id="doc-errors">
+      <div class="docs-h2">Error Handling</div>
+      <p class="docs-p">Forge supports structured exception handling via <code style="font-family:var(--font-code);color:#c792ea">try</code> / <code style="font-family:var(--font-code);color:#c792ea">catch</code> / <code style="font-family:var(--font-code);color:#c792ea">finally</code> and <code style="font-family:var(--font-code);color:#c792ea">throw</code>.</p>
+      <div class="docs-code"><span class="kw">def</span> <span class="fn">safe_div</span>(a: <span class="ty">i64</span>, b: <span class="ty">i64</span>) <span class="op">-></span> <span class="ty">i64</span>:
+    <span class="kw">if</span> b == <span class="num">0</span>:
+        <span class="kw">throw</span> <span class="str">"division by zero"</span>
+    <span class="kw">return</span> a / b
+
+<span class="kw">def</span> <span class="fn">main</span>() <span class="op">-></span> <span class="ty">i64</span>:
+    <span class="kw">try</span>:
+        <span class="bi">print</span>(safe_div(<span class="num">10</span>, <span class="num">2</span>))    <span class="cm"># 5</span>
+        <span class="bi">print</span>(safe_div(<span class="num">10</span>, <span class="num">0</span>))    <span class="cm"># throws</span>
+    <span class="kw">catch</span> e:
+        <span class="bi">print</span>(<span class="bi">str_len</span>(e))         <span class="cm"># prints length of error message</span>
+    <span class="kw">finally</span>:
+        <span class="bi">print</span>(<span class="num">99</span>)                  <span class="cm"># always runs</span>
+    <span class="kw">return</span> <span class="num">0</span></div>
+      <div class="docs-h3">Comments</div>
+      <div class="docs-code"><span class="cm"># Everything from # to end-of-line is a comment</span>
+x = <span class="num">42</span>  <span class="cm"># inline comment</span></div>
+      <div class="docs-h3">Imports</div>
+      <div class="docs-code"><span class="cm"># Import another .fg file (textual splice, one level deep)</span>
+<span class="kw">import</span> <span class="str">"lib/utils.fg"</span></div>
+    </div>
+
+  </div><!-- /#docs-content -->
+</div><!-- /#docs-panel -->
+
+<!-- ─── CodeMirror 5 from CDN (single file, ~500 KB, no async chunk loading) ─ -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/one-dark.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/hint/show-hint.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/mode/simple.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/closebrackets.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/matchbrackets.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/hint/show-hint.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/selection/active-line.min.js"></script>
+<script>
+/* ===== Examples ============================================================ */
+const EXAMPLES = [
+  // ── Basics ────────────────────────────────────────────────────────────────
+  {
+    section: 'Basics',
+    icon: '🌟',
+    name: 'Quick Start',
+    desc: 'Arithmetic, loops, functions',
+    code: `# ── Quick Start ──────────────────────────────────
+# print(x) outputs an i64 on its own line.
+# main's return value is the process exit code.
+
+def square(n: i64) -> i64:
+    return n * n
+
+def abs_val(n: i64) -> i64:
+    if n < 0:
+        return 0 - n
+    return n
+
+def main() -> i64:
+    print(square(6))       # 36
+    print(abs_val(0 - 17)) # 17
+    print(10 + 32)         # 42
+    return 0
+`,
+  },
+  {
+    section: 'Basics',
+    icon: '🌀',
+    name: 'Fibonacci',
+    desc: 'Classic recursive sequence',
+    code: `# ── Fibonacci ────────────────────────────────────
+def fib(n: i64) -> i64:
+    if n < 2:
+        return n
+    return fib(n - 1) + fib(n - 2)
+
+def main() -> i64:
+    i = 0
+    while i < 10:
+        print(fib(i))
+        i = i + 1
+    return 0
+`,
+  },
+  {
+    section: 'Basics',
+    icon: '🔢',
+    name: 'Factorial',
+    desc: 'Iterative and recursive',
+    code: `# ── Factorial ────────────────────────────────────
+def factorial(n: i64) -> i64:
+    if n <= 1:
+        return 1
+    return n * factorial(n - 1)
+
+def factorial_iter(n: i64) -> i64:
+    result = 1
+    i = 2
+    while i <= n:
+        result = result * i
+        i = i + 1
+    return result
+
+def main() -> i64:
+    i = 0
+    while i <= 10:
+        print(factorial(i))
+        i = i + 1
+    # Both approaches agree:
+    print(factorial_iter(12))
+    return 0
+`,
+  },
+  {
+    section: 'Basics',
+    icon: '🎯',
+    name: 'FizzBuzz',
+    desc: 'Classic divisibility test',
+    code: `# ── FizzBuzz ─────────────────────────────────────
+# Output key: 0 = FizzBuzz, 1 = Fizz, 2 = Buzz, else N
+def main() -> i64:
+    n = 1
+    while n <= 30:
+        fizz = n % 3 == 0
+        buzz = n % 5 == 0
+        if fizz and buzz:
+            print(0)
+        else:
+            if fizz:
+                print(1)
+            else:
+                if buzz:
+                    print(2)
+                else:
+                    print(n)
+        n = n + 1
+    return 0
+`,
+  },
+  {
+    section: 'Basics',
+    icon: '🔍',
+    name: 'Primes',
+    desc: 'Trial division sieve',
+    code: `# ── Primes up to 100 ────────────────────────────
+def is_prime(n: i64) -> bool:
+    if n < 2:
+        return false
+    i = 2
+    while i * i <= n:
+        if n % i == 0:
+            return false
+        i = i + 1
+    return true
+
+def main() -> i64:
+    count = 0
+    n = 2
+    while n <= 100:
+        if is_prime(n):
+            print(n)
+            count = count + 1
+        n = n + 1
+    print(count)   # total prime count
+    return 0
+`,
+  },
+  {
+    section: 'Basics',
+    icon: '🏗️',
+    name: 'Structs',
+    desc: 'User-defined data types',
+    code: `# ── Structs ──────────────────────────────────────
+struct Point:
+    x: i64
+    y: i64
+
+struct Rect:
+    x: i64
+    y: i64
+    w: i64
+    h: i64
+
+def distance_sq(a: Point, b: Point) -> i64:
+    dx = a.x - b.x
+    dy = a.y - b.y
+    return dx * dx + dy * dy
+
+def rect_area(r: Rect) -> i64:
+    return r.w * r.h
+
+def rect_perimeter(r: Rect) -> i64:
+    return 2 * (r.w + r.h)
+
+def main() -> i64:
+    p1 = Point { x: 0, y: 0 }
+    p2 = Point { x: 3, y: 4 }
+    print(distance_sq(p1, p2))   # 25
+
+    r = Rect { x: 0, y: 0, w: 6, h: 7 }
+    print(rect_area(r))          # 42
+    print(rect_perimeter(r))     # 26
+    return 0
+`,
+  },
+  {
+    section: 'Basics',
+    icon: '🔄',
+    name: 'Higher Order',
+    desc: 'map / filter / reduce',
+    code: `# ── Higher-order functions (x86_64 only) ─────────
+# map / filter / reduce are built into the prelude.
+# Closures use the \\param: type -> expr syntax.
+
+def main() -> i64:
+    nums = array_new(0)
+    i = 1
+    while i <= 6:
+        nums = array_push(nums, i)
+        i = i + 1
+
+    # double every element
+    doubled = map(nums, \\x: i64 -> x * 2)
+
+    # keep only those divisible by 4
+    by4 = filter(doubled, \\x: i64 -> x % 4 == 0)
+
+    # sum them up
+    total = reduce(by4, 0, \\acc: i64, x: i64 -> acc + x)
+
+    print(array_len(by4))   # 3  → {4,8,12} from {2,4,6,8,10,12}
+    print(total)            # 24
+    return 0
+`,
+  },
+  {
+    section: 'Basics',
+    icon: '🧮',
+    name: 'Binary Ops',
+    desc: 'Division, mod, comparisons',
+    code: `# ── Arithmetic operations ────────────────────────
+def gcd(a: i64, b: i64) -> i64:
+    while b != 0:
+        t = b
+        b = a % b
+        a = t
+    return a
+
+def lcm(a: i64, b: i64) -> i64:
+    return a / gcd(a, b) * b
+
+def main() -> i64:
+    # Integer division and modulo
+    print(17 / 5)     # 3
+    print(17 % 5)     # 2
+    print(0 - 17 % 5) # -2  (truncating mod)
+
+    # GCD / LCM
+    print(gcd(48, 18))       # 6
+    print(lcm(12, 18))       # 36
+    print(gcd(100, 75))      # 25
+
+    # Comparison chains
+    x = 42
+    print(x > 40)   # 1
+    print(x < 40)   # 0
+    print(x == 42)  # 1
+    print(x != 0)   # 1
+    return 0
+`,
+  },
+  {
+    section: 'Basics',
+    icon: '🔁',
+    name: 'Recursion',
+    desc: 'Mutual & nested recursion',
+    code: `# ── Mutual recursion ─────────────────────────────
+# is_even / is_odd call each other — classic mutual recursion.
+
+def is_even(n: i64) -> bool:
+    if n == 0:
+        return True
+    return is_odd(n - 1)
+
+def is_odd(n: i64) -> bool:
+    if n == 0:
+        return False
+    return is_even(n - 1)
+
+# Power via repeated squaring
+def pow(base: i64, exp: i64) -> i64:
+    if exp == 0:
+        return 1
+    if exp % 2 == 0:
+        half = pow(base, exp / 2)
+        return half * half
+    return base * pow(base, exp - 1)
+
+def main() -> i64:
+    n = 0
+    while n < 8:
+        if is_even(n):
+            print(1)
+        else:
+            print(0)
+        n = n + 1
+
+    print(pow(2, 10))   # 1024
+    print(pow(3, 5))    # 243
+    return 0
+`,
+  },
+
+  // ── Functional ────────────────────────────────────────────────────────────
+  {
+    section: 'Functional',
+    icon: '🧩',
+    name: 'Closures',
+    desc: 'First-class functions & capture',
+    code: `# ── Closures ─────────────────────────────────────
+# \\ creates an anonymous function (closure).
+# Closures capture variables from the enclosing scope.
+
+def apply(f: fn(i64) -> i64, x: i64) -> i64:
+    return f(x)
+
+# Returns a NEW function that adds n to its argument.
+# n is captured from the outer call frame.
+def make_adder(n: i64) -> fn(i64) -> i64:
+    return \\x: i64 -> x + n
+
+def make_multiplier(n: i64) -> fn(i64) -> i64:
+    return \\x: i64 -> x * n
+
+def main() -> i64:
+    double = \\x: i64 -> x * 2
+    square = \\x: i64 -> x * x
+
+    print(apply(double, 7))    # 14
+    print(apply(square, 5))    # 25
+
+    add10  = make_adder(10)
+    triple = make_multiplier(3)
+
+    print(apply(add10, 32))    # 42
+    print(apply(triple, 7))    # 21
+
+    # Closures stored in variables and passed around
+    ops = array_new(0)
+    i = 1
+    while i <= 4:
+        ops = array_push(ops, apply(make_adder(i * 10), 5))
+        i = i + 1
+    # ops = [15, 25, 35, 45]
+    print(reduce(ops, 0, \\acc: i64, x: i64 -> acc + x))  # 120
+    return 0
+`,
+  },
+  {
+    section: 'Functional',
+    icon: '🔗',
+    name: 'Pipeline',
+    desc: 'map → filter → reduce chains',
+    code: `# ── Functional Pipeline ──────────────────────────
+# Chain map / filter / reduce to transform data
+# without any explicit loops.
+
+def main() -> i64:
+    # Build [1 .. 10]
+    nums = array_new(0)
+    i = 1
+    while i <= 10:
+        nums = array_push(nums, i)
+        i = i + 1
+
+    # Stage 1: square each element   → [1,4,9,16,25,36,49,64,81,100]
+    squares = map(nums, \\x: i64 -> x * x)
+
+    # Stage 2: keep those > 25        → [36,49,64,81,100]
+    big = filter(squares, \\x: i64 -> x > 25)
+
+    # Stage 3: sum them up            → 330
+    total = reduce(big, 0, \\acc: i64, x: i64 -> acc + x)
+
+    print(array_len(big))   # 5
+    print(total)            # 330
+
+    # One-liner pipeline
+    result = reduce(
+        filter(
+            map(nums, \\x: i64 -> x * 3),
+            \\x: i64 -> x % 2 == 0),
+        0,
+        \\acc: i64, x: i64 -> acc + x)
+    # multiples of 3 that are even in [3,6,9,...,30]: {6,12,18,24,30} → 90
+    print(result)           # 90
+    return 0
+`,
+  },
+  {
+    section: 'Functional',
+    icon: '🎛️',
+    name: 'Partial Application',
+    desc: 'Curry-style via closures',
+    code: `# ── Partial Application ──────────────────────────
+# Closures that capture arguments act like partially-applied
+# functions — a lightweight form of currying.
+
+# Returns a predicate: True iff lo <= x <= hi
+def make_between(lo: i64, hi: i64) -> fn(i64) -> bool:
+    return \\x: i64 -> x >= lo and x <= hi
+
+# Returns a function that tests divisibility
+def make_divisible_by(d: i64) -> fn(i64) -> bool:
+    return \\x: i64 -> x % d == 0
+
+def count(arr: array, pred: fn(i64) -> bool) -> i64:
+    return array_len(filter(arr, pred))
+
+def main() -> i64:
+    nums = array_new(0)
+    i = 1
+    while i <= 30:
+        nums = array_push(nums, i)
+        i = i + 1
+
+    teens   = make_between(13, 19)
+    twenties = make_between(20, 29)
+    by3     = make_divisible_by(3)
+    by7     = make_divisible_by(7)
+
+    print(count(nums, teens))    # 7  (13..19)
+    print(count(nums, twenties)) # 10 (20..29)
+    print(count(nums, by3))      # 10 (3,6,...,30)
+    print(count(nums, by7))      # 4  (7,14,21,28)
+
+    # Compose predicates inline
+    teen_multiples_of_3 = filter(nums,
+        \\x: i64 -> x >= 13 and x <= 19 and x % 3 == 0)
+    print(array_len(teen_multiples_of_3))   # 2  (15, 18)
+    return 0
+`,
+  },
+
+  // ── OOP ───────────────────────────────────────────────────────────────────
+  {
+    section: 'OOP',
+    icon: '🔒',
+    name: 'Encapsulation',
+    desc: 'Private fields & constructors',
+    code: `# ── Encapsulation ────────────────────────────────
+# Private fields can only be accessed by functions whose
+# name starts with the struct name (e.g. BankAccount_*).
+# This enforces invariants at compile time.
+
+struct BankAccount:
+    private balance: i64
+
+def BankAccount_new(initial: i64) -> BankAccount:
+    if initial < 0:
+        return BankAccount { balance: 0 }   # clamp negatives
+    return BankAccount { balance: initial }
+
+def BankAccount_balance(self: BankAccount) -> i64:
+    return self.balance
+
+def BankAccount_deposit(self: BankAccount, amount: i64) -> i64:
+    if amount > 0:
+        self.balance = self.balance + amount
+    return self.balance
+
+def BankAccount_withdraw(self: BankAccount, amount: i64) -> bool:
+    if amount > self.balance:
+        return False    # refuse if insufficient funds
+    self.balance = self.balance - amount
+    return True
+
+def main() -> i64:
+    acc = BankAccount_new(1000)
+    print(BankAccount_balance(acc))         # 1000
+
+    BankAccount_deposit(acc, 500)
+    print(BankAccount_balance(acc))         # 1500
+
+    if BankAccount_withdraw(acc, 200):
+        print(1)   # 1  (success)
+    print(BankAccount_balance(acc))         # 1300
+
+    if BankAccount_withdraw(acc, 9999):
+        print(1)
+    else:
+        print(0)   # 0  (refused — not enough funds)
+    print(BankAccount_balance(acc))         # 1300 (unchanged)
+
+    bad = BankAccount_new(-50)
+    print(BankAccount_balance(bad))         # 0 (clamped)
+    return 0
+`,
+  },
+  {
+    section: 'OOP',
+    icon: '🧬',
+    name: 'Inheritance',
+    desc: 'extends + virtual dispatch',
+    code: `# ── Inheritance & Virtual Dispatch ───────────────
+# Circle and Rectangle extend Shape, inheriting the
+# \`name\` field and the virtual \`area\` slot.
+# report() accepts a Shape but calls the concrete
+# area() at runtime through the vtable.
+
+struct Shape:
+    name: str
+    virtual area: fn(Self) -> f64
+
+struct Circle extends Shape:
+    radius: f64
+
+struct Rectangle extends Shape:
+    width: f64
+    height: f64
+
+def Shape_area(self: Shape) -> f64:
+    return 0.0
+
+def Circle_area(self: Circle) -> f64:
+    return 3.14159 * self.radius * self.radius
+
+def Rectangle_area(self: Rectangle) -> f64:
+    return self.width * self.height
+
+# Typed as Shape — no idea at compile time which concrete type it holds.
+# The call to s.area() resolves at runtime via the vtable.
+def report(s: Shape) -> i64:
+    print(f64_to_i64(s.area()))
+    return 0
+
+def main() -> i64:
+    c  = Circle    { name: "C",  radius: 3.0 }
+    r  = Rectangle { name: "R",  width: 4.0, height: 5.0 }
+    sq = Rectangle { name: "Sq", width: 7.0, height: 7.0 }
+
+    report(c)    # 28  (π·3²  ≈ 28.27 → truncated)
+    report(r)    # 20  (4·5)
+    report(sq)   # 49  (7·7)
+
+    # Direct method call also dispatches to the override
+    print(f64_to_i64(c.area()))    # 28
+    return 0
+`,
+  },
+  {
+    section: 'OOP',
+    icon: '🎭',
+    name: 'Traits & Operators',
+    desc: 'Interfaces + operator overloading',
+    code: `# ── Traits & Operator Overloading ────────────────
+# Traits define shared behaviour across unrelated structs.
+# Operator overloading: define Struct_add / Struct_eq and
+# Forge rewrites a + b / a == b into calls automatically.
+
+trait Area:
+    area: fn(Self) -> i64
+
+struct Rect:
+    w: i64
+    h: i64
+
+struct Square:
+    side: i64
+
+def Rect_area(self: Rect)   -> i64: return self.w * self.h
+def Square_area(self: Square) -> i64: return self.side * self.side
+
+# Operator overloading for Rect
+def Rect_add(a: Rect, b: Rect) -> Rect:
+    return Rect { w: a.w + b.w, h: a.h + b.h }
+
+def Rect_eq(a: Rect, b: Rect) -> bool:
+    return a.w == b.w and a.h == b.h
+
+impl Area for Rect:
+    area = Rect_area
+
+impl Area for Square:
+    area = Square_area
+
+# Accepts ANY Area trait object — no shared base struct needed
+def print_area(s: Area) -> i64:
+    print(s.area())
+    return 0
+
+def main() -> i64:
+    r1 = Rect { w: 3, h: 4 }
+    r2 = Rect { w: 2, h: 5 }
+    s  = Square { side: 5 }
+
+    # Operator overloading
+    r3 = r1 + r2
+    print(r3.w)            # 5
+    print(r3.h)            # 9
+
+    if r1 == Rect { w: 3, h: 4 }:
+        print(1)           # 1  (Rect_eq called by ==)
+
+    # Trait polymorphism: one call site, different types
+    print_area(Area(r1))   # 12
+    print_area(Area(s))    # 25
+    print_area(Area(r2))   # 10
+    return 0
+`,
+  },
+];
+
+/* ===== State =============================================================== */
+let editor = null;
+let running = false;
+let activeExample = 0;
+
+/* ===== Resize divider ====================================================== */
+(function initDivider() {
+  const divider    = document.getElementById('divider');
+  const editorPane = document.getElementById('editor-pane');
+  const outputPane = document.getElementById('output-pane');
+  let dragging = false, startX = 0, startEdW = 0, startOutW = 0;
+
+  divider.addEventListener('mousedown', e => {
+    dragging = true;
+    startX    = e.clientX;
+    startEdW  = editorPane.offsetWidth;
+    startOutW = outputPane.offsetWidth;
+    divider.classList.add('dragging');
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+    e.preventDefault();
+  });
+  document.addEventListener('mousemove', e => {
+    if (!dragging) return;
+    const dx = e.clientX - startX;
+    const newEdW = Math.max(200, startEdW + dx);
+    const newOutW = Math.max(180, startOutW - dx);
+    editorPane.style.flex = 'none';
+    editorPane.style.width = newEdW + 'px';
+    outputPane.style.width = newOutW + 'px';
+  });
+  document.addEventListener('mouseup', () => {
+    if (!dragging) return;
+    dragging = false;
+    divider.classList.remove('dragging');
+    document.body.style.cursor = '';
+    document.body.style.userSelect = '';
+    if (editor) editor.layout();
+  });
+})();
+
+/* ===== CodeMirror Setup ==================================================== */
+
+/* ── Forge language mode (SimpleMode) ── */
+CodeMirror.defineSimpleMode('forge', {
+  start: [
+    { regex: /#.*$/,                                                          token: 'comment'  },
+    { regex: /"(?:[^"\\]|\\.)*"/,                                             token: 'string'   },
+    { regex: /\b(?:True|False)\b/,                                            token: 'atom'     },
+    { regex: /\b(?:def|return|if|else|while|for|in|match|case|do|and|or|not|struct|enum|trait|impl|extends|virtual|private|public|fn|try|catch|finally|throw|import|new)\b/, token: 'keyword'  },
+    { regex: /\b(?:i64|bool|f64|array|void|str|Self)\b/,                     token: 'type'     },
+    { regex: /\b(?:print|array_new|array_push|array_len|map|filter|reduce|str_eq|str_concat|str_len|f64_to_i64|i64_to_f64|sqrt|floor|ceil|fabs|fmin|fmax|trunc|iabs|imin|imax)\b/, token: 'builtin'  },
+    { regex: /\d+\.\d*(?:[eE][+-]?\d+)?/,                                    token: 'number'   },
+    { regex: /\d+/,                                                           token: 'number'   },
+    { regex: /->|==|!=|<=|>=/,                                                token: 'operator' },
+    { regex: /[=<>+\-*\/%!&|^~]/,                                             token: 'operator' },
+    { regex: /[[\]{}()]/,                                                     token: 'bracket'  },
+    { regex: /\\/,                                                             token: 'keyword'  },
+    { regex: /[a-zA-Z_][a-zA-Z0-9_]*/,                                       token: 'variable' },
+  ],
+  meta: { lineComment: '#' },
+});
+
+/* ── Autocomplete word list ── */
+const FORGE_WORDS = [
+  'def','return','if','else','while','for','in','match','case','do',
+  'and','or','not','struct','enum','trait','impl','extends','virtual',
+  'private','public','fn','try','catch','finally','throw','import',
+  'True','False','i64','bool','f64','array','void','str','Self',
+  'print','array_new','array_push','array_len','map','filter','reduce',
+  'str_eq','str_concat','str_len','f64_to_i64','i64_to_f64',
+  'sqrt','floor','ceil','fabs','fmin','fmax','trunc','iabs','imin','imax',
+];
+
+function forgeHint(cm) {
+  const cur  = cm.getCursor();
+  const tok  = cm.getTokenAt(cur);
+  const word = tok.string.replace(/\W/g, '');
+  const from = CodeMirror.Pos(cur.line, tok.start);
+  const to   = cur;
+  const list = word.length >= 1
+    ? FORGE_WORDS.filter(w => w.startsWith(word) && w !== word)
+    : [];
+  return { list, from, to };
+}
+
+/* ── Create editor ── */
+editor = CodeMirror.fromTextArea(document.getElementById('editor-ta'), {
+  value: EXAMPLES[0].code,
+  mode: 'forge',
+  theme: 'one-dark',
+  lineNumbers: true,
+  lineWrapping: true,
+  indentUnit: 4,
+  tabSize: 4,
+  indentWithTabs: false,
+  autoCloseBrackets: true,
+  matchBrackets: true,
+  styleActiveLine: true,
+  extraKeys: {
+    'Ctrl-Enter': runCode,
+    'Cmd-Enter':  runCode,
+    'Ctrl-Space': cm => CodeMirror.showHint(cm, forgeHint, { completeSingle: false }),
+    Tab: cm => {
+      if (cm.somethingSelected()) { cm.indentSelection('add'); }
+      else { cm.replaceSelection('    ', 'end'); }
+    },
+  },
+});
+editor.setValue(EXAMPLES[0].code);
+
+/* ===== Sidebar examples ==================================================== */
+(function buildExamples() {
+  const list = document.getElementById('example-list');
+  let lastSection = null;
+  EXAMPLES.forEach((ex, i) => {
+    if (ex.section !== lastSection) {
+      lastSection = ex.section;
+      const hdr = document.createElement('div');
+      hdr.className = 'ex-section';
+      hdr.textContent = ex.section;
+      list.appendChild(hdr);
+    }
+    const el = document.createElement('div');
+    el.className = 'example-item' + (i === 0 ? ' active' : '');
+    el.innerHTML = `<span class="ex-icon">${ex.icon}</span><div class="ex-info"><div class="ex-name">${ex.name}</div><div class="ex-desc">${ex.desc}</div></div>`;
+    el.addEventListener('click', () => {
+      document.querySelectorAll('.example-item').forEach(e => e.classList.remove('active'));
+      el.classList.add('active');
+      if (editor) editor.setValue(ex.code);
+      document.getElementById('header-file').textContent = ex.name.toLowerCase().replace(/\s+/g,'_') + '.fg';
+      activeExample = i;
+    });
+    list.appendChild(el);
+  });
+})();
+
+/* ===== Docs panel ========================================================== */
+(function initDocs() {
+  const panel   = document.getElementById('docs-panel');
+  const overlay = document.getElementById('docs-overlay');
+
+  function open()  { panel.classList.add('open'); overlay.classList.add('open'); }
+  function close() { panel.classList.remove('open'); overlay.classList.remove('open'); }
+
+  document.getElementById('btn-docs').addEventListener('click', open);
+  document.getElementById('btn-docs-close').addEventListener('click', close);
+  overlay.addEventListener('click', close);
+
+  // Smooth scroll TOC links inside the panel
+  document.querySelectorAll('.toc-link').forEach(a => {
+    a.addEventListener('click', e => {
+      e.preventDefault();
+      const target = document.getElementById(a.getAttribute('href').slice(1));
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
+})();
+
+/* ===== Target select ======================================================= */
+document.getElementById('target-sel').addEventListener('change', function () {
+  document.getElementById('sb-target').textContent = this.value;
+});
+
+/* ===== Clear button ======================================================== */
+document.getElementById('btn-clear').addEventListener('click', () => {
+  const term = document.getElementById('terminal');
+  term.innerHTML = `<div class="term-welcome" id="welcome-msg">
+    <span class="hl">🔥 Forge Playground</span> — ready.<br><br>
+    Pick an example from the sidebar, or write your own <span class="hl2">.fg</span> program.<br>
+    Press <span class="hl">▶ Run</span> or <span class="hl">Ctrl+Enter</span> to compile &amp; execute.
+  </div>`;
+  setState('ready');
+});
+
+/* ===== State helpers ======================================================= */
+function setState(s) {
+  const dot  = document.getElementById('state-dot');
+  const text = document.getElementById('state-text');
+  dot.className  = 'state-dot';
+  if (s === 'running') { dot.classList.add('running'); text.textContent = 'Running…'; }
+  else if (s === 'ok')    { dot.classList.add('ok');      text.textContent = 'Success'; }
+  else if (s === 'error') { dot.classList.add('error');   text.textContent = 'Error'; }
+  else                    { text.textContent = 'Ready'; }
+}
+
+/* ===== Run ================================================================= */
+document.getElementById('btn-run').addEventListener('click', runCode);
+
+async function runCode() {
+  if (running || !editor) return;
+  running = true;
+
+  const code   = editor.getValue();
+  const target = document.getElementById('target-sel').value;
+  const btn    = document.getElementById('btn-run');
+
+  btn.classList.add('loading');
+  btn.disabled = true;
+  setState('running');
+
+  const term = document.getElementById('terminal');
+  const welcome = document.getElementById('welcome-msg');
+  if (welcome) welcome.remove();
+
+  const block = document.createElement('div');
+  block.className = 'term-block';
+  block.innerHTML = `<div class="term-meta">
+    <span class="term-meta-target">${target}</span>
+    <span>compiling…</span>
+  </div>`;
+  term.appendChild(block);
+  term.scrollTop = term.scrollHeight;
+
+  let result;
+  try {
+    const resp = await fetch('/api/run', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code, target }),
+    });
+    result = await resp.json();
+  } catch (e) {
+    result = { success: false, phase: 'network', error: String(e), exit_code: -1, elapsed_ms: 0 };
+  }
+
+  /* ── Render result ── */
+  let html = `<div class="term-meta">
+    <span class="term-meta-target">${escHtml(target)}</span>
+    <span>${result.compile_ms != null ? `compiled in ${result.compile_ms} ms` : ''}</span>
+  </div>`;
+
+  if (!result.success) {
+    const phase = result.phase || 'error';
+    const label = phase === 'compile' ? '⚠ Compile error' : phase === 'run' ? '✗ Runtime error' : '✗ Error';
+    html += `<div class="term-error">${escHtml(result.error || '(unknown error)')}</div>`;
+    html += `<div class="term-status">
+      <span class="status-badge cerror">${escHtml(label)}</span>
+      <span class="term-timing">${result.elapsed_ms} ms total</span>
+    </div>`;
+    setState('error');
+  } else {
+    if (result.stdout && result.stdout.trim() !== '') {
+      html += `<div class="term-stdout">${escHtml(result.stdout)}</div>`;
+    } else {
+      html += `<div class="term-stdout" style="color:var(--text-dim);font-style:italic">(no output)</div>`;
+    }
+    if (result.stderr && result.stderr.trim() !== '') {
+      html += `<div class="term-stderr">${escHtml(result.stderr)}</div>`;
+    }
+    const ok = result.exit_code === 0;
+    html += `<div class="term-status">
+      <span class="status-badge ${ok ? 'ok' : 'fail'}">${ok ? '✓ OK' : '✗ non-zero'} exit ${escHtml(String(result.exit_code))}</span>
+      <span class="term-timing">${result.elapsed_ms} ms total</span>
+    </div>`;
+    setState(ok ? 'ok' : 'error');
+  }
+
+  block.innerHTML = html;
+  term.scrollTop = term.scrollHeight;
+
+  btn.classList.remove('loading');
+  btn.disabled = false;
+  running = false;
+}
+
+function escHtml(s) {
+  return String(s)
+    .replace(/&/g,'&amp;')
+    .replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;');
+}
+</script>
+</body>
+</html>
